@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Calculadora de Gastos</title>
+  <style>
+    body { font-family: Arial; background-color: lime; padding:20px }
+    input, button { padding:6px; margin:4px }
+    .resumo, .gasto { background:cyan; padding:10px; margin:10px 0; border-radius:6px; width: 90%; height:90% ; justify-content:center; margin: 0 auto;}
+    .gasto { display:flex; justify-content:space-between; align-items:center; height: 90%; margin-bottom: 10px}
+    .botoes button { margin-left:5px }
+    #mensagem { font-weight:bold; margin-bottom:10px }
+    #DivGeral { background: white; top: 50%; left: 50%; align-items:center; justify-content:center; height:90%}
+    h2{text-align: center}
+  </style>
+</head>
+<body>
+  <div id="DivGeral">  
+    <h2><b>Resumo Financeiro</b></h2>
+    <p id="mensagem"></p>
+    <div id="DivGeral">
+    <div class="resumo">
+      <button onclick="resetarTudo()">Resetar tudo</button>
+      <button onclick="exportarJSON()">Exportar JSON</button>
+      <button onclick="importarJSON()">Importar JSON</button>
+      <button onclick="imprimirRelatorio()">Imprimir relatório</button>
+      <br><br>
+    
+      <input type="number" id="sobrou" placeholder="Sobrou mês passado">
+      <br>
+      <input type="number" id="ganhou" placeholder="Ganhou esse mês">
+      <br>
+      <button onclick="iniciarMes()">Iniciar</button>
+    
+      <p>Dinheiro atual: R$ <span id="dinheiroAtual">0.00</span></p>
+      <p>Gastos totais: R$ <span id="gastosTotais">0.00</span></p>
+    </div>
+    <br>
+    
+    <h2><b>Novo Gasto</b></h2>
+    <div class="resumo">
+      <input type="text" id="descricao" placeholder="Descrição">
+      <br>
+      <input type="number" id="valor" placeholder="Valor">
+      <br>
+      <input type="date" id="data">
+      <br>
+      <input type="time" id="hora">
+      <br>
+      <button onclick="adicionarGasto()">Adicionar</button>
+    </div>
+    <br>
+    
+    <h2><b>Lista de Gastos</b></h2>
+    <div id="listaGastos"></div>
+    <br>
+  </div>
+  
+  <script>
+  let dinheiroInicial = 0;
+  let dinheiroAtual = 0;
+  let gastosTotais = 0;
+  
+  function mostrarMensagem(texto) {
+    const msg = document.getElementById('mensagem');
+    msg.textContent = texto;
+    msg.style.color = '#0a7';
+    setTimeout(() => msg.textContent = '', 4000);
+  }
+  
+  function atualizarTela(salvar = true) {
+    document.getElementById('dinheiroAtual').innerText = dinheiroAtual.toFixed(2);
+    document.getElementById('gastosTotais').innerText = gastosTotais.toFixed(2);
+    if (salvar) salvarDados();
+  }
+  
+  function salvarDados() {
+    const gastos = [];
+    document.querySelectorAll('.gasto').forEach(div => {
+      gastos.push({
+        descricao: div.dataset.descricao,
+        data: div.dataset.data,
+        hora: div.dataset.hora,
+        valor: div.dataset.valor
+      });
+    });
+  
+    localStorage.setItem('financeiro', JSON.stringify({
+      dinheiroInicial,
+      dinheiroAtual,
+      gastosTotais,
+      gastos
+    }));
+  }
+  
+  function carregarDados() {
+    const dados = JSON.parse(localStorage.getItem('financeiro'));
+    if (!dados) return;
+  
+    dinheiroInicial = dados.dinheiroInicial;
+    dinheiroAtual = dados.dinheiroAtual;
+    gastosTotais = dados.gastosTotais;
+  
+    const lista = document.getElementById('listaGastos');
+    lista.innerHTML = '';
+  
+    dados.gastos.forEach(g => criarDivGasto(g));
+    atualizarTela(false);
+  }
+  
+  function iniciarMes() {
+    const sobrou = Number(document.getElementById('sobrou').value) || 0;
+    const ganhou = Number(document.getElementById('ganhou').value) || 0;
+  
+    dinheiroInicial = sobrou + ganhou;
+    dinheiroAtual = dinheiroInicial;
+    gastosTotais = 0;
+  
+    document.getElementById('listaGastos').innerHTML = '';
+    document.getElementById('sobrou').value = '';
+    document.getElementById('ganhou').value = '';
+  
+    mostrarMensagem(`Valores adicionados. Total disponível: R$ ${dinheiroAtual.toFixed(2)}`);
+    atualizarTela();
+  }
+  
+  function formatarData(data) {
+  if (!data) return '';
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+  }
+  
+  function criarDivGasto({ descricao, valor, data, hora }) {
+    const div = document.createElement('div');
+    div.className = 'gasto';
+  
+    div.dataset.descricao = descricao;
+    div.dataset.valor = valor;
+    div.dataset.data = data;
+    div.dataset.hora = hora;
+  
+    div.innerHTML = `
+      
+      <div>
+        <strong>${descricao}</strong><br>
+        R$ ${Number(valor).toFixed(2)} | ${formatarData(data)} ${hora}
+      </div>
+      <div class="botoes">
+        <button onclick="editarGasto(this)">Editar</button>
+        <button onclick="excluirGasto(this)">Excluir</button>
+      </div>
+      
+    `;
+  
+    document.getElementById('listaGastos').appendChild(div);
+  }
+  
+  function adicionarGasto() {
+    const descricao = document.getElementById('descricao').value;
+    const valor = Number(document.getElementById('valor').value);
+    const data = document.getElementById('data').value;
+    const hora = document.getElementById('hora').value;
+  
+    if (!descricao || !valor) {
+      alert('Preencha descrição e valor');
+      return;
+    }
+  
+    dinheiroAtual -= valor;
+    gastosTotais += valor;
+  
+    criarDivGasto({ descricao, valor, data, hora });
+  
+    document.getElementById('descricao').value = '';
+    document.getElementById('valor').value = '';
+    document.getElementById('data').value = '';
+    document.getElementById('hora').value = '';
+  
+    mostrarMensagem(`Gasto adicionado: R$ ${valor.toFixed(2)}`);
+    atualizarTela();
+  }
+  
+  function excluirGasto(btn) {
+    const div = btn.closest('.gasto');
+    const valor = Number(div.dataset.valor);
+  
+    dinheiroAtual += valor;
+    gastosTotais -= valor;
+  
+    div.remove();
+    atualizarTela();
+  }
+  
+  function editarGasto(btn) {
+    const div = btn.closest('.gasto');
+    const valorAntigo = Number(div.dataset.valor);
+    const novoValor = Number(prompt('Novo valor:'));
+  
+    if (!novoValor) return;
+  
+    const diferenca = novoValor - valorAntigo;
+    dinheiroAtual -= diferenca;
+    gastosTotais += diferenca;
+  
+    div.dataset.valor = novoValor;
+    div.querySelector('strong').nextSibling.textContent = `\n      R$ ${novoValor.toFixed(2)} | ${div.dataset.data} ${div.dataset.hora}`;
+  
+    atualizarTela();
+  }
+  
+  function resetarTudo() {
+    if (!confirm('Tem certeza que deseja resetar tudo?')) return;
+  
+    dinheiroInicial = 0;
+    dinheiroAtual = 0;
+    gastosTotais = 0;
+    document.getElementById('listaGastos').innerHTML = '';
+    localStorage.removeItem('financeiro');
+    atualizarTela(false);
+    mostrarMensagem('Todos os dados foram resetados.');
+  }
+  
+  function exportarJSON() {
+    const dados = localStorage.getItem('financeiro');
+    if (!dados) return alert('Não há dados para exportar');
+  
+    const blob = new Blob([dados], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'gastos.json';
+    a.click();
+  }
+  
+  function importarJSON() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+  
+    input.onchange = e => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        localStorage.setItem('financeiro', reader.result);
+        carregarDados();
+        mostrarMensagem('Dados importados com sucesso.');
+      };
+      reader.readAsText(e.target.files[0]);
+    };
+    input.click();
+  }
+  
+  function imprimirRelatorio() {
+    const gastos = document.querySelectorAll('.gasto');
+    if (gastos.length === 0) return alert('Não há gastos para gerar relatório');
+  
+    let texto = '';
+    texto += '==================================================\n';
+    texto += 'Relatório de gastos:\n';
+    texto += '==================================================\n';
+  
+    gastos.forEach(g => {
+      texto += 'Descrição: ' + g.dataset.descricao + ';\n';
+      texto += 'Data: ' + g.dataset.data + ';\n';
+      texto += 'Hora: ' + g.dataset.hora + ';\n';
+      texto += 'Valor: R$' + Number(g.dataset.valor).toFixed(2) + ';\n';
+      texto += '==================================================\n';
+    });
+  
+    const blob = new Blob([texto], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'relatorio_gastos.txt';
+    a.click();
+  }
+  
+  carregarDados();
+  </script>
+
+</body>
+</html>
